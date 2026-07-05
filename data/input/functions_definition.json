@@ -1,16 +1,4 @@
 [
-  {
-    "name": "hello_world",
-    "description": "Return a friendly greeting for the provided name.",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "name": {
-          "type": "string",
-          "description": "Name to greet"
-        }
-      },
-      "required": ["name"]
-    }
-  }
+    {"prompt": "What is the sum of 2 and 3?"},
+    {"prompt": "Greet john"}
 ]
