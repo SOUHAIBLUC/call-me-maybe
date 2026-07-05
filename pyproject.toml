@@ -1,0 +1,13 @@
+[project]
+name = "call-me-maybe"
+version = "0.1.0"
+description = "Simple Python project for loading function definitions"
+requires-python = ">=3.10"
+dependencies = []
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.uv]
+package = false
