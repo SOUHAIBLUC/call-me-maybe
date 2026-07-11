@@ -61,22 +61,26 @@ def choose_next_number_token(state: str, id_to_token: dict[int, str], logits: li
     return best_token_id, id_to_token[best_token_id]
 
 
-def is_valid_string_token(state: str, token_str: str) -> bool:
+def is_valid_string_token(state: str, token_str: str, current: str = "") -> bool:
     """Return whether a token string is valid for the current string state."""
     if state == STATE_STRING_START:
         return token_str == '"'
-
     if state == STATE_STRING:
-        return True
+        return '"' not in token_str or token_str == '"'
 
     return False
 
 
-def choose_next_string_token(state: str, id_to_token: dict[int, str], logits: list[float]) -> tuple[int, str]:
+def choose_next_string_token(
+    state: str,
+    id_to_token: dict[int, str],
+    logits: list[float],
+    current: str = "",
+) -> tuple[int, str]:
     """Choose the highest-scoring valid next token for string decoding."""
     valid_token_ids = []
     for token_id, token_str in id_to_token.items():
-        if is_valid_string_token(state, token_str):
+        if is_valid_string_token(state, token_str, current):
             valid_token_ids.append(token_id)
 
     if not valid_token_ids:
@@ -163,28 +167,23 @@ def generate_string(context: str, id_to_token: dict[int, str], model) -> tuple[s
     stopping_token = ""
 
     while state != STATE_DONE:
-        prefix = context
-        if state == STATE_STRING:
-            prefix += '"'
-
-        full_text = prefix + current
+        full_text = context + current
         input_ids = model.encode(full_text)[0].tolist()
         logits = list(model.get_logits_from_input_ids(input_ids))
 
-        _, token_str = choose_next_string_token(state, id_to_token, logits)
+        _, token_str = choose_next_string_token(state, id_to_token, logits, current)
 
         if state == STATE_STRING_START:
             if token_str == '"':
                 state = update_string_state(state, token_str)
                 continue
 
-        if state == STATE_STRING:
-            if token_str == '"':
-                state = update_string_state(state, token_str)
-                break
-
-            current += token_str
+        if token_str == '"':
             state = update_string_state(state, token_str)
+            break
+
+        current += token_str
+        state = update_string_state(state, token_str)
 
     return current, stopping_token
 
