@@ -80,3 +80,34 @@ def choose_next_function_token(
     best_token_id = max(range(len(logits)), key=lambda i: logits[i])
 
     return best_token_id, id_to_token[best_token_id]
+
+
+def choose_next_parameter_token(
+    context,
+    current,
+    candidates,
+    id_to_token,
+    model,
+):
+    """
+    Choose the next token of the parameter name using constrained decoding.
+    """
+
+    full_text = context + current
+
+    input_ids = model.encode(full_text)[0].tolist()
+    logits = list(model.get_logits_from_input_ids(input_ids))
+
+    for token_id, token_str in id_to_token.items():
+        candidate = current + token_str
+
+        if not any(name.startswith(candidate) for name in candidates):
+            logits[token_id] = -math.inf
+
+    for token_id in range(len(logits)):
+        if token_id not in id_to_token:
+            logits[token_id] = -math.inf
+
+    best_token_id = max(range(len(logits)), key=lambda i: logits[i])
+
+    return best_token_id, id_to_token[best_token_id]
