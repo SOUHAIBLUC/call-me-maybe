@@ -2,6 +2,16 @@ import json
 import math
 
 
+STATE_START = "START"
+STATE_MINUS = "MINUS"
+STATE_INTEGER = "INTEGER"
+STATE_DECIMAL_POINT = "DECIMAL_POINT"
+STATE_DECIMAL = "DECIMAL"
+STATE_DONE = "DONE"
+STATE_STRING_START = "STRING_START"
+STATE_STRING = "STRING"
+
+
 def load_function_names(path="data/input/functions_definition.json"):
     with open(path, "r", encoding="utf-8") as f:
         functions = json.load(f)
@@ -9,6 +19,164 @@ def load_function_names(path="data/input/functions_definition.json"):
 
 
 FUNCTION_NAMES = load_function_names()
+
+
+def is_valid_number_token(state: str, token_str: str) -> bool:
+    """Return whether a token string is valid for the current number state."""
+    if state == STATE_START:
+        if token_str.isdigit():
+            return True
+        if token_str == "-":
+            return True
+        if token_str.startswith("-") and token_str[1:].isdigit():
+            return True
+        return False
+
+    if state == STATE_MINUS:
+        return token_str.isdigit()
+
+    if state == STATE_INTEGER:
+        return token_str.isdigit() or token_str in {".", ",", "}"}
+
+    if state == STATE_DECIMAL_POINT:
+        return token_str.isdigit()
+
+    if state == STATE_DECIMAL:
+        return token_str.isdigit() or token_str in {",", "}"}
+
+    return False
+
+
+def choose_next_number_token(state: str, id_to_token: dict[int, str], logits: list[float]) -> tuple[int, str]:
+    """Choose the highest-scoring valid next token for number decoding."""
+    valid_token_ids = []
+    for token_id, token_str in id_to_token.items():
+        if is_valid_number_token(state, token_str):
+            valid_token_ids.append(token_id)
+
+    if not valid_token_ids:
+        raise ValueError(f"No valid number tokens for state {state}")
+
+    best_token_id = max(valid_token_ids, key=lambda token_id: logits[token_id])
+    return best_token_id, id_to_token[best_token_id]
+
+
+def is_valid_string_token(state: str, token_str: str) -> bool:
+    """Return whether a token string is valid for the current string state."""
+    if state == STATE_STRING_START:
+        return token_str == '"'
+
+    if state == STATE_STRING:
+        return token_str != '"'
+
+    return False
+
+
+def choose_next_string_token(state: str, id_to_token: dict[int, str], logits: list[float]) -> tuple[int, str]:
+    """Choose the highest-scoring valid next token for string decoding."""
+    valid_token_ids = []
+    for token_id, token_str in id_to_token.items():
+        if is_valid_string_token(state, token_str):
+            valid_token_ids.append(token_id)
+
+    if not valid_token_ids:
+        raise ValueError(f"No valid string tokens for state {state}")
+
+    best_token_id = max(valid_token_ids, key=lambda token_id: logits[token_id])
+    return best_token_id, id_to_token[best_token_id]
+
+
+def update_number_state(state: str, token_str: str) -> str:
+    """Advance the number parser state after consuming a token."""
+    if state == STATE_START:
+        if token_str == "-":
+            return STATE_MINUS
+        if token_str.isdigit() or (token_str.startswith("-") and token_str[1:].isdigit()):
+            return STATE_INTEGER
+        return state
+
+    if state == STATE_MINUS:
+        return STATE_INTEGER if token_str.isdigit() else state
+
+    if state == STATE_INTEGER:
+        if token_str == ".":
+            return STATE_DECIMAL_POINT
+        if token_str.isdigit():
+            return STATE_INTEGER
+        if token_str in {",", "}"}:
+            return STATE_DONE
+        return state
+
+    if state == STATE_DECIMAL_POINT:
+        return STATE_DECIMAL if token_str.isdigit() else state
+
+    if state == STATE_DECIMAL:
+        if token_str.isdigit():
+            return STATE_DECIMAL
+        if token_str in {",", "}"}:
+            return STATE_DONE
+        return state
+
+    return state
+
+
+def generate_number(context: str, id_to_token: dict[int, str], model) -> tuple[str, str]:
+    """Generate a complete number value using constrained decoding."""
+    state = STATE_START
+    current = ""
+    stopping_token = ""
+
+    while state != STATE_DONE:
+        full_text = context + current
+        input_ids = model.encode(full_text)[0].tolist()
+        logits = list(model.get_logits_from_input_ids(input_ids))
+
+        _, token_str = choose_next_number_token(state, id_to_token, logits)
+
+        if token_str in {",", "}"}:
+            stopping_token = token_str
+        else:
+            current += token_str
+
+        state = update_number_state(state, token_str)
+
+    return current, stopping_token
+
+
+def update_string_state(state: str, token_str: str) -> str:
+    """Advance the string parser state after consuming a token."""
+    if state == STATE_STRING_START:
+        return STATE_STRING if token_str == '"' else state
+
+    if state == STATE_STRING:
+        if token_str == '"':
+            return STATE_DONE
+        return STATE_STRING
+
+    return state
+
+
+def generate_string(context: str, id_to_token: dict[int, str], model) -> tuple[str, str]:
+    """Generate a complete string value using constrained decoding."""
+    state = STATE_STRING_START
+    current = ""
+    stopping_token = ""
+
+    while state != STATE_DONE:
+        full_text = context + current
+        input_ids = model.encode(full_text)[0].tolist()
+        logits = list(model.get_logits_from_input_ids(input_ids))
+
+        _, token_str = choose_next_string_token(state, id_to_token, logits)
+
+        if token_str == '"':
+            state = update_string_state(state, token_str)
+            break
+
+        current += token_str
+        state = update_string_state(state, token_str)
+
+    return current, stopping_token
 
 
 def valid_function_name_tokens(current: str, id_to_token:
