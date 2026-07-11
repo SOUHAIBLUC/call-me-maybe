@@ -67,7 +67,7 @@ def is_valid_string_token(state: str, token_str: str) -> bool:
         return token_str == '"'
 
     if state == STATE_STRING:
-        return token_str != '"'
+        return True
 
     return False
 
@@ -163,18 +163,28 @@ def generate_string(context: str, id_to_token: dict[int, str], model) -> tuple[s
     stopping_token = ""
 
     while state != STATE_DONE:
-        full_text = context + current
+        prefix = context
+        if state == STATE_STRING:
+            prefix += '"'
+
+        full_text = prefix + current
         input_ids = model.encode(full_text)[0].tolist()
         logits = list(model.get_logits_from_input_ids(input_ids))
 
         _, token_str = choose_next_string_token(state, id_to_token, logits)
 
-        if token_str == '"':
-            state = update_string_state(state, token_str)
-            break
+        if state == STATE_STRING_START:
+            if token_str == '"':
+                state = update_string_state(state, token_str)
+                continue
 
-        current += token_str
-        state = update_string_state(state, token_str)
+        if state == STATE_STRING:
+            if token_str == '"':
+                state = update_string_state(state, token_str)
+                break
+
+            current += token_str
+            state = update_string_state(state, token_str)
 
     return current, stopping_token
 
