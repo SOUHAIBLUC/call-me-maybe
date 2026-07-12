@@ -63,11 +63,20 @@ def choose_next_number_token(state: str, id_to_token: dict[int, str], logits: li
 
 def is_valid_string_token(state: str, token_str: str, current: str = "") -> bool:
     """Return whether a token string is valid for the current string state."""
-    if state == STATE_STRING_START:
-        return token_str == '"'
-    if state == STATE_STRING:
-        return '"' not in token_str or token_str == '"'
 
+    if state == STATE_STRING_START:
+        return token_str.startswith('"')
+
+    if state == STATE_STRING:
+        if '"' not in token_str:
+            return True
+
+        if token_str == '"':
+            return True
+
+        if token_str.endswith('"') and token_str.count('"') == 1:
+            return True
+        return False
     return False
 
 
@@ -149,11 +158,14 @@ def generate_number(context: str, id_to_token: dict[int, str], model) -> tuple[s
 
 def update_string_state(state: str, token_str: str) -> str:
     """Advance the string parser state after consuming a token."""
+
     if state == STATE_STRING_START:
-        return STATE_STRING if token_str == '"' else state
+        if token_str.endswith('"') and token_str != '"':
+            return STATE_DONE
+        return STATE_STRING
 
     if state == STATE_STRING:
-        if token_str == '"':
+        if token_str.endswith('"'):
             return STATE_DONE
         return STATE_STRING
 
@@ -162,31 +174,34 @@ def update_string_state(state: str, token_str: str) -> str:
 
 def generate_string(context: str, id_to_token: dict[int, str], model) -> tuple[str, str]:
     """Generate a complete string value using constrained decoding."""
+
     state = STATE_STRING_START
     current = ""
     stopping_token = ""
 
     while state != STATE_DONE:
         full_text = context + current
+
         input_ids = model.encode(full_text)[0].tolist()
         logits = list(model.get_logits_from_input_ids(input_ids))
 
-        _, token_str = choose_next_string_token(state, id_to_token, logits, current)
-
-        if state == STATE_STRING_START:
-            if token_str == '"':
-                state = update_string_state(state, token_str)
-                continue
-
-        if token_str == '"':
-            state = update_string_state(state, token_str)
-            break
+        _, token_str = choose_next_string_token(
+            state,
+            id_to_token,
+            logits,
+            current,
+        )
 
         current += token_str
         state = update_string_state(state, token_str)
 
-    return current, stopping_token
+    if current.startswith('"'):
+        current = current[1:]
 
+    if current.endswith('"'):
+        current = current[:-1]
+
+    return current, stopping_token
 
 def valid_function_name_tokens(current: str, id_to_token:
                                dict[int, str]) -> set[int]:
