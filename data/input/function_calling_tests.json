@@ -1,4 +1,26 @@
 [
-    {"prompt": "What is the sum of 2 and 3?"},
-    {"prompt": "Greet john"}
+  {
+    "prompt": "What is the sum of?"
+  },
+  {
+    "prompt": "What is the sum of 2533333333333333333 and 345?"
+  },
+  {
+    "prompt": "Greet shrek"
+  },
+  {
+    "prompt": "Greet john"
+  },
+  {
+    "prompt": "Reverse the string 'hello'"
+  },
+  {
+    "prompt": "Reverse the string 'world'"
+  },
+  {
+    "prompt": "What is the square root of 16?"
+  },
+  {
+    "prompt": "Calculate the square root of 144"
+  }
 ]

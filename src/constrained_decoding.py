@@ -47,7 +47,8 @@ def is_valid_number_token(state: str, token_str: str) -> bool:
     return False
 
 
-def choose_next_number_token(state: str, id_to_token: dict[int, str], logits: list[float]) -> tuple[int, str]:
+def choose_next_number_token(state: str, id_to_token: dict[int, str], logits:
+                             list[float]) -> tuple[int, str]:
     """Choose the highest-scoring valid next token for number decoding."""
     valid_token_ids = []
     for token_id, token_str in id_to_token.items():
@@ -61,7 +62,8 @@ def choose_next_number_token(state: str, id_to_token: dict[int, str], logits: li
     return best_token_id, id_to_token[best_token_id]
 
 
-def is_valid_string_token(state: str, token_str: str, current: str = "") -> bool:
+def is_valid_string_token(state: str,
+                          token_str: str, current: str = "") -> bool:
     """Return whether a token string is valid for the current string state."""
 
     if state == STATE_STRING_START:
@@ -104,7 +106,8 @@ def update_number_state(state: str, token_str: str) -> str:
     if state == STATE_START:
         if token_str == "-":
             return STATE_MINUS
-        if token_str.isdigit() or (token_str.startswith("-") and token_str[1:].isdigit()):
+        if token_str.isdigit() or (token_str.startswith("-")
+                                   and token_str[1:].isdigit()):
             return STATE_INTEGER
         return state
 
@@ -133,7 +136,8 @@ def update_number_state(state: str, token_str: str) -> str:
     return state
 
 
-def generate_number(context: str, id_to_token: dict[int, str], model) -> tuple[str, str]:
+def generate_number(context: str, id_to_token:
+                    dict[int, str], model) -> tuple[str, str]:
     """Generate a complete number value using constrained decoding."""
     state = STATE_START
     current = ""
@@ -172,36 +176,39 @@ def update_string_state(state: str, token_str: str) -> str:
     return state
 
 
-def generate_string(context: str, id_to_token: dict[int, str], model) -> tuple[str, str]:
-    """Generate a complete string value using constrained decoding."""
-
-    state = STATE_STRING_START
+def generate_string(context: str, id_to_token:
+                    dict[int, str], model) -> tuple[str, str]:
+    """Generate string content — context
+    should already end with opening quote."""
     current = ""
-    stopping_token = ""
 
-    while state != STATE_DONE:
+    while True:
         full_text = context + current
-
         input_ids = model.encode(full_text)[0].tolist()
         logits = list(model.get_logits_from_input_ids(input_ids))
+        valid_ids = [
+            tid for tid, tstr in id_to_token.items()
+            if '"' not in tstr
+        ]
+        closing_ids = [
+            tid for tid, tstr in id_to_token.items()
+            if tstr == '"'
+        ]
+        masked = list(logits)
+        allowed = set(valid_ids + closing_ids)
+        for i in range(len(masked)):
+            if i not in allowed:
+                masked[i] = -math.inf
 
-        _, token_str = choose_next_string_token(
-            state,
-            id_to_token,
-            logits,
-            current,
-        )
+        best_id = max(range(len(masked)), key=lambda i: masked[i])
+        token_str = id_to_token[best_id]
 
+        if token_str == '"':
+            break
         current += token_str
-        state = update_string_state(state, token_str)
 
-    if current.startswith('"'):
-        current = current[1:]
+    return current, ""
 
-    if current.endswith('"'):
-        current = current[:-1]
-
-    return current, stopping_token
 
 def valid_function_name_tokens(current: str, id_to_token:
                                dict[int, str]) -> set[int]:
@@ -248,27 +255,18 @@ def choose_next_function_token(
     """
     Choose the next token of the function name using constrained decoding.
     """
-
-    # Append the partial function name generated so far.
     full_text = context + current
 
-    # Get logits from the model.
     input_ids = model.encode(full_text)[0].tolist()
     logits = list(model.get_logits_from_input_ids(input_ids))
-
-    # Mask invalid tokens.
     for token_id, token_str in id_to_token.items():
         candidate = current + token_str
 
         if not any(name.startswith(candidate) for name in candidates):
             logits[token_id] = -math.inf
-
-    # Mask token IDs that aren't in the vocabulary mapping.
     for token_id in range(len(logits)):
         if token_id not in id_to_token:
             logits[token_id] = -math.inf
-
-    # Select the highest-scoring valid token.
     best_token_id = max(range(len(logits)), key=lambda i: logits[i])
 
     return best_token_id, id_to_token[best_token_id]

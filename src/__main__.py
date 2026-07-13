@@ -21,9 +21,6 @@ def load_prompts(path: str) -> list:
 
 
 def process_prompt(prompt, functions, id_to_token, model):
-    # ----------------------------
-    # Step 1: Choose the function
-    # ----------------------------
     function_context = build_function_context(prompt, functions)
 
     candidates = [fn["name"] for fn in functions]
@@ -45,9 +42,6 @@ def process_prompt(prompt, functions, id_to_token, model):
 
     parameters = {}
 
-    # ----------------------------
-    # Step 2: Generate parameters
-    # ----------------------------
     for param_name, param_info in chosen_fn["parameters"].items():
 
         param_type = param_info["type"]
@@ -79,13 +73,13 @@ def process_prompt(prompt, functions, id_to_token, model):
                 model,
             )
             parameters[param_name] = float(value)
-
         elif param_type == "string":
+            string_context = param_context + '"'
             value, _ = generate_string(
-                param_context,
+                string_context,
                 id_to_token,
                 model,
-            )
+                )
             parameters[param_name] = value
 
         else:
