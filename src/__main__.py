@@ -1,4 +1,5 @@
 import json
+import sys
 import os
 
 from llm_sdk import Small_LLM_Model
@@ -11,8 +12,26 @@ from src.constrained_decoding import (
 
 
 def load_functions(path: str) -> list:
-    with open(path, "r", encoding="utf-8") as f:
-        return json.load(f)
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        print(f"Error: functions definition file not found: {path}")
+        sys.exit(1)
+    except json.JSONDecodeError as e:
+        print(f"Error: invalid JSON in functions definition file: {e}")
+        sys.exit(1)
+
+def load_prompts(path: str) -> list:
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        print(f"Error: input file not found: {path}")
+        sys.exit(1)
+    except json.JSONDecodeError as e:
+        print(f"Error: invalid JSON in input file: {e}")
+        sys.exit(1)
 
 
 def load_prompts(path: str) -> list:
@@ -95,39 +114,41 @@ def process_prompt(prompt, functions, id_to_token, model):
 
 
 if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--functions_definition",
+        default="data/input/functions_definition.json"
+    )
+    parser.add_argument(
+        "--input",
+        default="data/input/function_calling_tests.json"
+    )
+    parser.add_argument(
+        "--output",
+        default="data/output/function_calling_results.json"
+    )
+    args = parser.parse_args()
+
     model = Small_LLM_Model()
 
-    # Load vocabulary
     vocab_path = model.get_path_to_vocab_file()
     with open(vocab_path, "r", encoding="utf-8") as f:
         vocab = json.load(f)
 
-    # Convert token -> id into id -> token
     id_to_token = {token_id: token for token, token_id in vocab.items()}
 
-    # Load inputs
-    functions = load_functions("data/input/functions_definition.json")
-    prompts = load_prompts("data/input/function_calling_tests.json")
+    functions = load_functions(args.functions_definition)
+    prompts = load_prompts(args.input)
 
     results = []
-
     for item in prompts:
-        result = process_prompt(
-            item["prompt"],
-            functions,
-            id_to_token,
-            model,
-        )
-
+        result = process_prompt(item["prompt"], functions, id_to_token, model)
         results.append(result)
         print(json.dumps(result, indent=2))
 
-    # Ensure output directory exists
-    os.makedirs("data/output", exist_ok=True)
+    os.makedirs(os.path.dirname(args.output), exist_ok=True)
 
-    with open(
-        "data/output/function_calling_results.json",
-        "w",
-        encoding="utf-8",
-    ) as f:
+    with open(args.output, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2)
