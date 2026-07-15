@@ -22,6 +22,7 @@ def load_functions(path: str) -> list:
         print(f"Error: invalid JSON in functions definition file: {e}")
         sys.exit(1)
 
+
 def load_prompts(path: str) -> list:
     try:
         with open(path, "r", encoding="utf-8") as f:
@@ -34,9 +35,11 @@ def load_prompts(path: str) -> list:
         sys.exit(1)
 
 
-def load_prompts(path: str) -> list:
-    with open(path, "r", encoding="utf-8") as f:
-        return json.load(f)
+def to_number(value: str) -> float | int:
+    f = float(value)
+    if f.is_integer():
+        return int(f)
+    return f
 
 
 def process_prompt(prompt, functions, id_to_token, model):
@@ -59,12 +62,12 @@ def process_prompt(prompt, functions, id_to_token, model):
         fn for fn in functions if fn["name"] == function_name
     )
 
+    print(f"Processing prompt: {prompt} : {function_name}")
+
     parameters = {}
 
     for param_name, param_info in chosen_fn["parameters"].items():
-
         param_type = param_info["type"]
-
         if not parameters:
             param_context = (
                 f"User request: {prompt}\n\n"
@@ -73,25 +76,19 @@ def process_prompt(prompt, functions, id_to_token, model):
             )
         else:
             previous = json.dumps(parameters)[1:-1]
-
             param_context = (
                 f"User request: {prompt}\n\n"
                 "Generate the JSON function call.\n\n"
                 f'{{"name":"{function_name}","parameters":{{'
                 f'{previous}, "{param_name}": '
             )
-
-        print("=" * 80)
-        print(param_context)
-        print("=" * 80)
-
         if param_type == "number":
             value, _ = generate_number(
                 param_context,
                 id_to_token,
                 model,
             )
-            parameters[param_name] = float(value)
+            parameters[param_name] = to_number(value)
         elif param_type == "string":
             string_context = param_context + '"'
             value, _ = generate_string(
@@ -146,7 +143,6 @@ if __name__ == "__main__":
     for item in prompts:
         result = process_prompt(item["prompt"], functions, id_to_token, model)
         results.append(result)
-        print(json.dumps(result, indent=2))
 
     os.makedirs(os.path.dirname(args.output), exist_ok=True)
 
