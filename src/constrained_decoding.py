@@ -12,7 +12,9 @@ STATE_STRING_START = "STRING_START"
 STATE_STRING = "STRING"
 
 
-def load_function_names(path="data/input/functions_definition.json"):
+def load_function_names(path:
+                        str = "data/input/functions_definition.json"
+                        ) -> list[str]:
     with open(path, "r", encoding="utf-8") as f:
         functions = json.load(f)
     return [func["name"] for func in functions]
@@ -47,8 +49,9 @@ def is_valid_number_token(state: str, token_str: str) -> bool:
     return False
 
 
-def choose_next_number_token(state: str, id_to_token: dict[int, str], logits:
-                             list[float]) -> tuple[int, str]:
+def choose_next_number_token(
+    state: str, id_to_token: dict[int, str], logits: list[float]
+) -> tuple[int, str]:
     """Choose the highest-scoring valid next token for number decoding."""
     valid_token_ids = []
     for token_id, token_str in id_to_token.items():
@@ -62,8 +65,8 @@ def choose_next_number_token(state: str, id_to_token: dict[int, str], logits:
     return best_token_id, id_to_token[best_token_id]
 
 
-def is_valid_string_token(state: str,
-                          token_str: str, current: str = "") -> bool:
+def is_valid_string_token(state: str, token_str: str,
+                          current: str = "") -> bool:
     """Return whether a token string is valid for the current string state."""
 
     if state == STATE_STRING_START:
@@ -106,8 +109,9 @@ def update_number_state(state: str, token_str: str) -> str:
     if state == STATE_START:
         if token_str == "-":
             return STATE_MINUS
-        if token_str.isdigit() or (token_str.startswith("-")
-                                   and token_str[1:].isdigit()):
+        if token_str.isdigit() or (
+            token_str.startswith("-") and token_str[1:].isdigit()
+        ):
             return STATE_INTEGER
         return state
 
@@ -136,8 +140,9 @@ def update_number_state(state: str, token_str: str) -> str:
     return state
 
 
-def generate_number(context: str, id_to_token:
-                    dict[int, str], model) -> tuple[str, str]:
+def generate_number(
+    context: str, id_to_token: dict[int, str], model
+) -> tuple[str, str]:
     """Generate a complete number value using constrained decoding."""
     state = STATE_START
     current = ""
@@ -176,8 +181,9 @@ def update_string_state(state: str, token_str: str) -> str:
     return state
 
 
-def generate_string(context: str, id_to_token:
-                    dict[int, str], model) -> tuple[str, str]:
+def generate_string(
+    context: str, id_to_token: dict[int, str], model
+) -> tuple[str, str]:
     """Generate string content — context
     should already end with opening quote."""
     current = ""
@@ -186,14 +192,9 @@ def generate_string(context: str, id_to_token:
         full_text = context + current
         input_ids = model.encode(full_text)[0].tolist()
         logits = list(model.get_logits_from_input_ids(input_ids))
-        valid_ids = [
-            tid for tid, tstr in id_to_token.items()
-            if '"' not in tstr
-        ]
-        closing_ids = [
-            tid for tid, tstr in id_to_token.items()
-            if tstr == '"'
-        ]
+        valid_ids = [tid for tid, tstr in
+                     id_to_token.items() if '"' not in tstr]
+        closing_ids = [tid for tid, tstr in id_to_token.items() if tstr == '"']
         masked = list(logits)
         allowed = set(valid_ids + closing_ids)
         for i in range(len(masked)):
@@ -210,8 +211,8 @@ def generate_string(context: str, id_to_token:
     return current, ""
 
 
-def valid_function_name_tokens(current: str, id_to_token:
-                               dict[int, str]) -> set[int]:
+def valid_function_name_tokens(current: str,
+                               id_to_token: dict[int, str]) -> set[int]:
     """
     Return the token IDs that can legally follow the current partial
     function name.
@@ -237,10 +238,8 @@ def build_function_context(prompt, functions):
     for fn in functions:
         context += f"- {fn['name']}: {fn['description']}\n"
 
-    context += (
-        f"\nUser request: {prompt}\n"
-        'Which function should be called? {"name": "'
-    )
+    context += (f'"\nUser request: {prompt}\nWhich'
+                f'function should be called? {{"name": "')
 
     return context
 

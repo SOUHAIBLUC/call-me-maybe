@@ -2,6 +2,7 @@ import json
 import sys
 import os
 
+from typing import Any
 from llm_sdk import Small_LLM_Model
 from src.constrained_decoding import (
     build_function_context,
@@ -11,7 +12,7 @@ from src.constrained_decoding import (
 )
 
 
-def load_functions(path: str) -> list:
+def load_functions(path: str) -> list[dict]:
     try:
         with open(path, "r", encoding="utf-8") as f:
             return json.load(f)
@@ -23,7 +24,7 @@ def load_functions(path: str) -> list:
         sys.exit(1)
 
 
-def load_prompts(path: str) -> list:
+def load_prompts(path: str) -> list[dict]:
     try:
         with open(path, "r", encoding="utf-8") as f:
             return json.load(f)
@@ -42,12 +43,14 @@ def to_number(value: str) -> float | int:
     return f
 
 
-def process_prompt(prompt, functions, id_to_token, model):
-    function_context = build_function_context(prompt, functions)
+def process_prompt(prompt: str, functions: list[dict], id_to_token:
+                   dict[int, str], model: Any) -> dict:
+    parameters: dict[str, float | int | str] = {}
 
     candidates = [fn["name"] for fn in functions]
 
     function_name = ""
+    function_context = build_function_context(prompt, functions)
     while function_name not in candidates:
         _, token_str = choose_next_function_token(
             function_context,
