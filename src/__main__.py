@@ -12,10 +12,10 @@ from src.constrained_decoding import (
 )
 
 
-def load_functions(path: str) -> list[dict]:
+def load_functions(path: str) -> list[dict[str, Any]]:
     try:
         with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
+            return json.load(f)  # type: ignore[no-any-return]
     except FileNotFoundError:
         print(f"Error: functions definition file not found: {path}")
         sys.exit(1)
@@ -24,10 +24,10 @@ def load_functions(path: str) -> list[dict]:
         sys.exit(1)
 
 
-def load_prompts(path: str) -> list[dict]:
+def load_prompts(path: str) -> list[dict[str, Any]]:
     try:
         with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
+            return json.load(f)  # type: ignore[no-any-return]
     except FileNotFoundError:
         print(f"Error: input file not found: {path}")
         sys.exit(1)
@@ -43,8 +43,8 @@ def to_number(value: str) -> float | int:
     return f
 
 
-def process_prompt(prompt: str, functions: list[dict], id_to_token:
-                   dict[int, str], model: Any) -> dict:
+def process_prompt(prompt: str, functions: list[dict[str, Any]], id_to_token:
+                   dict[int, str], model: Any) -> dict[str, Any]:
     parameters: dict[str, float | int | str] = {}
 
     candidates = [fn["name"] for fn in functions]
@@ -99,6 +99,7 @@ def process_prompt(prompt: str, functions: list[dict], id_to_token:
                 id_to_token,
                 model,
                 )
+            value = value.replace('\u0120', ' ').replace('\u00c4\u0142', ' ')
             parameters[param_name] = value
 
         else:

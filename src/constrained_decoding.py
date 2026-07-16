@@ -1,5 +1,6 @@
 import json
 import math
+from typing import Any
 
 
 STATE_START = "START"
@@ -141,7 +142,7 @@ def update_number_state(state: str, token_str: str) -> str:
 
 
 def generate_number(
-    context: str, id_to_token: dict[int, str], model
+    context: str, id_to_token: dict[int, str], model: Any
 ) -> tuple[str, str]:
     """Generate a complete number value using constrained decoding."""
     state = STATE_START
@@ -182,19 +183,27 @@ def update_string_state(state: str, token_str: str) -> str:
 
 
 def generate_string(
-    context: str, id_to_token: dict[int, str], model
+    context: str, id_to_token: dict[int, str], model: Any
 ) -> tuple[str, str]:
     """Generate string content — context
     should already end with opening quote."""
     current = ""
+    max_tokens = 100
 
-    while True:
+    for _ in range(max_tokens):
         full_text = context + current
         input_ids = model.encode(full_text)[0].tolist()
         logits = list(model.get_logits_from_input_ids(input_ids))
-        valid_ids = [tid for tid, tstr in
-                     id_to_token.items() if '"' not in tstr]
-        closing_ids = [tid for tid, tstr in id_to_token.items() if tstr == '"']
+
+        valid_ids = [
+            tid for tid, tstr in id_to_token.items()
+            if '"' not in tstr
+        ]
+        closing_ids = [
+            tid for tid, tstr in id_to_token.items()
+            if tstr == '"'
+        ]
+
         masked = list(logits)
         allowed = set(valid_ids + closing_ids)
         for i in range(len(masked)):
@@ -228,7 +237,9 @@ def valid_function_name_tokens(current: str,
     return valid
 
 
-def build_function_context(prompt, functions):
+def build_function_context(
+    prompt: str, functions: list[dict[str, Any]]
+) -> str:
     """
     Build the static prompt that describes the available functions.
     This only needs to be called once before decoding begins.
@@ -245,12 +256,12 @@ def build_function_context(prompt, functions):
 
 
 def choose_next_function_token(
-    context,
-    current,
-    candidates,
-    id_to_token,
-    model,
-):
+    context: str,
+    current: str,
+    candidates: list[str],
+    id_to_token: dict[int, str],
+    model: Any,
+) -> tuple[int, str]:
     """
     Choose the next token of the function name using constrained decoding.
     """
@@ -272,12 +283,12 @@ def choose_next_function_token(
 
 
 def choose_next_parameter_token(
-    context,
-    current,
-    candidates,
-    id_to_token,
-    model,
-):
+    context: str,
+    current: str,
+    candidates: list[str],
+    id_to_token: dict[int, str],
+    model: Any,
+) -> tuple[int, str]:
     """
     Choose the next token of the parameter name using constrained decoding.
     """
