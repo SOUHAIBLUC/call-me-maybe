@@ -40,7 +40,7 @@ def to_number(value: str) -> float | int:
     f = float(value)
     if f.is_integer():
         return int(f)
-    return f
+    return float(f)
 
 
 def process_prompt(prompt: str, functions: list[dict[str, Any]], id_to_token:
@@ -85,23 +85,15 @@ def process_prompt(prompt: str, functions: list[dict[str, Any]], id_to_token:
                 f'{{"name":"{function_name}","parameters":{{'
                 f'{previous}, "{param_name}": '
             )
-        if param_type == "number":
-            value, _ = generate_number(
-                param_context,
-                id_to_token,
-                model,
-            )
+        if param_type in ("number", "integer"):
+            value, _ = generate_number(param_context, id_to_token, model)
             parameters[param_name] = to_number(value)
         elif param_type == "string":
             string_context = param_context + '"'
-            value, _ = generate_string(
-                string_context,
-                id_to_token,
-                model,
-                )
-            value = value.replace('\u0120', ' ').replace('\u00c4\u0142', ' ')
+            value, _ = generate_string(string_context, id_to_token, model)
+            value = value.encode('ascii', errors='ignore').decode
+            ('ascii').strip()
             parameters[param_name] = value
-
         else:
             raise ValueError(
                 f"Unsupported parameter type: {param_type}"
